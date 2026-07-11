@@ -20,7 +20,7 @@ The sticky banner behavior remains unchanged: a banner that appeared for an unre
 
 When the inbox contains one or more unread notes, a header row inside `InboxView.contentEl` displays a **Mark all as read** button. The button calls the controller's existing `markAllRead()` operation. While that promise is pending, the button is disabled and labelled **Marking all as read…**, preventing concurrent invocations from rapid clicks.
 
-After completion, the inbox redraws from actual controller state. If every item was marked successfully, the normal empty-state message replaces the list and control. If files disappeared or could not be read and remain unread, those items and the bulk control remain visible. If the operation rejects, the pending state is cleared, the inbox redraws from controller state, and an Obsidian notice reports that not every note could be marked read.
+The pending flag lives on the view rather than a particular rendered button, so controller-triggered redraws cannot create a second active button before the original promise settles. After completion, the inbox redraws from actual controller state. If every item was marked successfully, the normal empty-state message replaces the list and control. Remaining resolvable unread items and the bulk control stay visible. If the operation rejects, the pending state is cleared, the inbox redraws from controller state, and an Obsidian notice reports that not every note could be marked read.
 
 When there are no unread notes, the inbox shows only its existing empty state. No redundant disabled bulk-action button is shown.
 
