@@ -58,6 +58,60 @@ describe("parseChangelog", () => {
 		expect(entries[1]).toMatchObject({ author: "Hayden (iPhone)", role: "human" });
 	});
 
+	test("keeps v1 entries unchanged when Meta is absent", () => {
+		const [entry] = parseChangelog(
+			"## 2026-07-09T12:45:39+08:00 — claude · agent\n**Summary:** A v1 entry.\n",
+		);
+		expect(entry).toEqual({
+			timestamp: "2026-07-09T12:45:39+08:00",
+			at: Date.parse("2026-07-09T12:45:39+08:00"),
+			author: "claude",
+			role: "agent",
+			summary: "A v1 entry.",
+		});
+	});
+
+	test("parses v2 type and urgency", () => {
+		const [entry] = parseChangelog(
+			"## 2026-07-09T12:45:39+08:00 — claude · agent\n**Summary:** A v2 entry.\n**Meta:** type=uat urgency=decision\n",
+		);
+		expect(entry).toMatchObject({ changeType: "uat", urgency: "decision" });
+	});
+
+	test.each([
+		["unknown urgency", "type=report urgency=maybe", { changeType: "report" }],
+		["missing urgency key", "type=report", { changeType: "report" }],
+		["missing type key", "urgency=action", { urgency: "action" }],
+		["junk before valid keys", "junk type=canon nonsense urgency=fyi", { changeType: "canon", urgency: "fyi" }],
+		["duplicate Meta lines", "type=bad urgency=decision\n**Meta:** type=canon urgency=action", { changeType: "bad", urgency: "decision" }],
+	] as const)("ignores malformed Meta variants without throwing: %s", (_name, meta, expected) => {
+		const [entry] = parseChangelog(
+			`## 2026-07-09T12:45:39+08:00 — claude · agent\n**Summary:** A malformed v2 entry.\n**Meta:** ${meta}\n`,
+		);
+		expect(entry).toMatchObject(expected);
+		expect(entry?.urgency).not.toBe("maybe");
+	});
+
+	test("ignores Meta lines inside a diff fence", () => {
+		const [entry] = parseChangelog(
+			"## 2026-07-09T12:45:39+08:00 — claude · agent\n**Summary:** A fenced entry.\n\n<details><summary>Diff</summary>\n\n```diff\n**Meta:** type=report urgency=action\n```\n\n</details>\n",
+		);
+		expect(entry).not.toHaveProperty("changeType");
+		expect(entry).not.toHaveProperty("urgency");
+	});
+
+	test("parses stacked mixed v1 and v2 entries in one file", () => {
+		const entries = parseChangelog(
+			"## 2026-07-09T12:45:39+08:00 — claude · agent\n**Summary:** v2.\n**Meta:** urgency=fyi type=report\n\n## 2026-07-08T12:45:39+08:00 — Hayden · human\n**Summary:** v1.\n\n## 2026-07-07T12:45:39+08:00 — bot · automation\n**Summary:** v2 action.\n**Meta:** type=system urgency=action\n",
+		);
+		expect(entries).toHaveLength(3);
+		expect(entries.map(({ summary, changeType, urgency }) => ({ summary, changeType, urgency }))).toEqual([
+			{ summary: "v2.", changeType: "report", urgency: "fyi" },
+			{ summary: "v1.", changeType: undefined, urgency: undefined },
+			{ summary: "v2 action.", changeType: "system", urgency: "action" },
+		]);
+	});
+
 	test("captures the diff body and is not fooled by ## lines inside fences", () => {
 		const entries = parseChangelog(SAMPLE);
 		expect(entries[0]!.diff).toContain("+## New section heading that looks like an entry");
