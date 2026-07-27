@@ -1,6 +1,7 @@
 import { App, MarkdownView, TFile, debounce } from "obsidian";
 import { diffBaseline } from "./core/baseline";
 import { notePathFor } from "./core/changelog";
+import type { Urgency } from "./core/corrections";
 import { hashContent } from "./core/hash";
 import {
 	emptyDeviceState,
@@ -9,6 +10,7 @@ import {
 	recordRead,
 	removePath,
 	renamePath,
+	selectRecentReads,
 } from "./core/read-state";
 import type { Baseline, DeviceState, MergedState, ReadEvent, UnreadInfo } from "./core/types";
 import { computeUnread, folderUnreadCounts, isExcluded } from "./core/unread";
@@ -49,6 +51,10 @@ export class UnreadController {
 	/** path → last local editor activity (epoch ms), for self-edit detection */
 	private editorActivity = new Map<string, number>();
 	private pendingDeletes = new Map<string, DeleteTombstone>();
+	/** path → type/urgency from the note's newest changelog entry (badge colours read this synchronously) */
+	private meta = new Map<string, { changeType?: string; urgency?: Urgency }>();
+	/** path → urgency a human set by hand; beats whatever the writer claimed */
+	private urgencyOverrides = new Map<string, Urgency>();
 	private saveOwnStateDebounced: () => void;
 	private saveBaselineDebounced: () => void;
 	readonly deviceId: string;
@@ -177,6 +183,49 @@ export class UnreadController {
 
 	isTrackedNote(path: string): boolean {
 		return path.endsWith(".md") && !isExcluded(path, effectiveExclusions(this.settings()));
+	}
+
+	/**
+	 * Recently read notes across every device, newest first — the Inbox "Trail".
+	 * Excludes anything currently unread: a note cannot be both.
+	 */
+	recentReads(limit = 20): Array<{ path: string; readAt: number }> {
+		return selectRecentReads(this.merged.reads, (path) => !this.unread.has(path) && this.isTrackedNote(path), limit);
+	}
+
+	/** Cached type/urgency for a path: the changelog's own values, with any human bump winning. */
+	metaFor(path: string): { changeType?: string; urgency?: Urgency } | undefined {
+		const override = this.urgencyOverrides.get(path);
+		const meta = this.meta.get(path);
+		if (override === undefined) return meta;
+		return { changeType: meta?.changeType, urgency: override };
+	}
+
+	/**
+	 * Fill the type/urgency cache for currently-unread notes so badges can colour them
+	 * synchronously. Returns true when anything changed, so the caller can repaint WITHOUT
+	 * going through emitChanged (which would loop straight back into here).
+	 */
+	async refreshMeta(): Promise<boolean> {
+		let changed = false;
+		for (const path of this.unread.keys()) {
+			if (this.meta.has(path)) continue;
+			const entry = await this.changelogReader.latestFor(path, 0);
+			this.meta.set(path, { changeType: entry?.changeType, urgency: entry?.urgency });
+			changed = true;
+		}
+		for (const path of [...this.meta.keys()]) {
+			if (!this.unread.has(path)) {
+				this.meta.delete(path);
+				changed = true;
+			}
+		}
+		return changed;
+	}
+
+	/** A human bumped this note's urgency: their call outlives the cache and the changelog. */
+	setUrgencyOverride(path: string, urgency: Urgency): void {
+		this.urgencyOverrides.set(path, urgency);
 	}
 
 	// ── mutations ────────────────────────────────────────────────────────────

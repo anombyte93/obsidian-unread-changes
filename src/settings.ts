@@ -1,4 +1,4 @@
-import { App, PluginSettingTab, Setting } from "obsidian";
+import { App, PluginSettingTab, Setting, TFile } from "obsidian";
 import type UnreadChangesPlugin from "./main";
 
 export type MarkReadMode = "dwell" | "instant" | "manual";
@@ -8,28 +8,36 @@ export interface UnreadChangesSettings {
 	stateFolder: string;
 	/** vault folder holding per-note changelog notes */
 	changelogFolder: string;
+	correctionsFolder: string;
+	inboxSections: boolean;
+	outputTemplatesFolder: string;
 	markReadMode: MarkReadMode;
 	dwellSeconds: number;
 	/** extra folders to never track (state/changelog folders are always excluded) */
 	excludedFolders: string[];
 	showFolderCounts: boolean;
 	showBanner: boolean;
+	diffWrapLines: boolean;
 }
 
 export const DEFAULT_SETTINGS: UnreadChangesSettings = {
 	stateFolder: "_unread/state",
 	changelogFolder: "_changelog",
+	correctionsFolder: "_unread/corrections",
+	inboxSections: false,
+	outputTemplatesFolder: "AI-Context/Templates/Output",
 	markReadMode: "dwell",
 	dwellSeconds: 3,
 	excludedFolders: [],
 	showFolderCounts: true,
 	showBanner: true,
+	diffWrapLines: true,
 };
 
 /** Folders that must never be tracked: the exact state + changelog folders, plus user extras. */
 export function effectiveExclusions(settings: UnreadChangesSettings): string[] {
 	const folders = new Set<string>();
-	for (const folder of [settings.stateFolder, settings.changelogFolder, ...settings.excludedFolders]) {
+	for (const folder of [settings.stateFolder, settings.changelogFolder, settings.correctionsFolder, ...settings.excludedFolders]) {
 		const trimmed = folder.trim().replace(/\/+$/, "");
 		if (trimmed) folders.add(trimmed);
 	}
@@ -104,6 +112,27 @@ export class UnreadChangesSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
+			.setName("Wrap diff lines")
+			.setDesc("Wrap long diff lines for easier reading on a phone.")
+			.addToggle((toggle) =>
+				toggle.setValue(this.plugin.settings.diffWrapLines).onChange(async (value) => {
+					this.plugin.settings.diffWrapLines = value;
+					await this.plugin.saveSettings();
+				}),
+			);
+
+		new Setting(containerEl)
+			.setName("Group the inbox into sections")
+			.setDesc("Splits the inbox into three parts instead of one flat list: what needs you, what to read, and what you have already seen.")
+			.addToggle((toggle) =>
+				toggle.setValue(this.plugin.settings.inboxSections).onChange(async (value) => {
+					this.plugin.settings.inboxSections = value;
+					await this.plugin.saveSettings();
+					this.plugin.controller?.emitChanged();
+				}),
+			);
+
+		new Setting(containerEl)
 			.setName("Excluded folders")
 			.setDesc("One folder per line; notes inside are never tracked. The state and changelog folders are always excluded.")
 			.addTextArea((text) =>
@@ -137,5 +166,41 @@ export class UnreadChangesSettingTab extends PluginSettingTab {
 					await this.plugin.saveSettings();
 				}),
 			);
+
+		new Setting(containerEl)
+			.setName("Corrections folder")
+			.setDesc("Vault folder where urgency corrections are stored.")
+			.addText((text) =>
+				text.setValue(this.plugin.settings.correctionsFolder).onChange(async (value) => {
+					this.plugin.settings.correctionsFolder = value.replace(/\/+$/, "") || "_unread/corrections";
+					await this.plugin.saveSettings();
+				}),
+			);
+
+		new Setting(containerEl).setName("Output templates").setHeading();
+		containerEl.createEl("p", { text: "These are ordinary notes in your vault. Edit them and every AI write follows the new shape." });
+		new Setting(containerEl)
+			.setName("Output templates folder")
+			.setDesc("Vault folder containing the templates used by AI writers.")
+			.addText((text) =>
+				text.setValue(this.plugin.settings.outputTemplatesFolder).onChange(async (value) => {
+					this.plugin.settings.outputTemplatesFolder = value.replace(/\/+$/, "") || "AI-Context/Templates/Output";
+					await this.plugin.saveSettings();
+					this.display();
+				}),
+			);
+
+		for (const name of ["report", "debrief", "decision", "log", "plan", "uat-wave", "STYLE"]) {
+			const path = `${this.plugin.settings.outputTemplatesFolder}/${name}.md`;
+			const exists = this.app.vault.getAbstractFileByPath(path) instanceof TFile;
+			new Setting(containerEl)
+				.setName(name)
+				.setDesc(exists ? "Open the template note." : "Not found in this vault.")
+				.addButton((button) =>
+					button.setButtonText("Open").setDisabled(!exists).onClick(() => {
+						if (exists) void this.app.workspace.openLinkText(path, "", true);
+					}),
+				);
+		}
 	}
 }

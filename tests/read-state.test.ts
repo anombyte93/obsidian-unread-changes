@@ -6,6 +6,7 @@ import {
 	recordMarkUnread,
 	recordRead,
 	removePath,
+	selectRecentReads,
 	renamePath,
 } from "../src/core/read-state";
 import type { DeviceState } from "../src/core/types";
@@ -132,5 +133,35 @@ describe("parseDeviceState", () => {
 	test("tolerates a missing unread map from older writers", () => {
 		const legacy = { version: 1, deviceId: "d", deviceName: "d", notes: {} };
 		expect(parseDeviceState(JSON.stringify(legacy))).toEqual({ ...legacy, unread: {} });
+	});
+});
+
+describe("selectRecentReads (inbox Trail)", () => {
+	const reads = {
+		"a.md": { readAt: 300, hash: "h1" },
+		"b.md": { readAt: 100, hash: "h2" },
+		"c.md": { readAt: 200, hash: "h3" },
+		"_unread/state/x.json": { readAt: 400, hash: "h4" },
+	};
+
+	test("returns eligible notes newest first", () => {
+		const result = selectRecentReads(reads, (p) => p.endsWith(".md"));
+		expect(result.map((r) => r.path)).toEqual(["a.md", "c.md", "b.md"]);
+		expect(result[0].readAt).toBe(300);
+	});
+
+	test("excludes anything the caller rules out — a note is never read and unread at once", () => {
+		const result = selectRecentReads(reads, (p) => p.endsWith(".md") && p !== "a.md");
+		expect(result.map((r) => r.path)).toEqual(["c.md", "b.md"]);
+	});
+
+	test("honours the limit and never returns a negative slice", () => {
+		expect(selectRecentReads(reads, () => true, 2)).toHaveLength(2);
+		expect(selectRecentReads(reads, () => true, 0)).toEqual([]);
+		expect(selectRecentReads(reads, () => true, -5)).toEqual([]);
+	});
+
+	test("is empty when nothing has been read", () => {
+		expect(selectRecentReads({}, () => true)).toEqual([]);
 	});
 });

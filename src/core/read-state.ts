@@ -1,4 +1,4 @@
-import type { DeviceState, MergedState } from "./types";
+import type { DeviceState, MergedState, ReadEvent } from "./types";
 
 export function emptyDeviceState(deviceId: string, deviceName: string): DeviceState {
 	return { version: 1, deviceId, deviceName, notes: {}, unread: {} };
@@ -100,4 +100,20 @@ export function parseDeviceState(json: string): DeviceState | null {
 		}
 	}
 	return { version: 1, deviceId: obj.deviceId, deviceName: obj.deviceName, notes, unread };
+}
+
+/**
+ * The Inbox "Trail": notes already read, newest first. `eligible` filters out anything
+ * still unread and anything the user does not track, so a note is never in two sections.
+ */
+export function selectRecentReads(
+	reads: Record<string, ReadEvent>,
+	eligible: (path: string) => boolean,
+	limit = 20,
+): Array<{ path: string; readAt: number }> {
+	return Object.entries(reads)
+		.filter(([path]) => eligible(path))
+		.map(([path, event]) => ({ path, readAt: event.readAt }))
+		.sort((a, b) => b.readAt - a.readAt)
+		.slice(0, Math.max(0, limit));
 }

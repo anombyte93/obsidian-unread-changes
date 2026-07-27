@@ -13,6 +13,9 @@ export function notePathFor(changelogPath: string, changelogFolder: string): str
 
 const HEADING = /^## (\S[^—]*?) — (.+?) · (.+?)\s*$/;
 const SUMMARY = /^\*\*Summary:\*\* (.*)$/;
+const META = /^\*\*Meta:\*\*\s*(.*)$/;
+const META_VALUE = /(?:^|\s)(type|urgency)=([^\s]+)/g;
+const URGENCIES = new Set<NonNullable<ChangelogEntry["urgency"]>>(["decision", "action", "fyi"]);
 
 /**
  * Parse a changelog note into entries (file order, newest first by convention).
@@ -65,6 +68,18 @@ export function parseChangelog(content: string): ChangelogEntry[] {
 			const summary = SUMMARY.exec(line);
 			if (summary) current.summary = summary[1]!;
 		}
+		if (current) {
+			const meta = META.exec(line);
+			if (meta) {
+				for (const match of meta[1]!.matchAll(META_VALUE)) {
+					const [, key, value] = match;
+					if (key === "type" && current.changeType === undefined) current.changeType = value;
+					if (key === "urgency" && current.urgency === undefined && URGENCIES.has(value as NonNullable<ChangelogEntry["urgency"]>)) {
+						current.urgency = value as NonNullable<ChangelogEntry["urgency"]>;
+					}
+				}
+			}
+		}
 	}
 	closeDiff();
 	return entries;
@@ -74,6 +89,9 @@ export function parseChangelog(content: string): ChangelogEntry[] {
 export function formatEntry(entry: ChangelogEntry): string {
 	let out = `## ${entry.timestamp} — ${entry.author} · ${entry.role}\n`;
 	out += `**Summary:** ${entry.summary}\n`;
+	if (entry.changeType !== undefined || entry.urgency !== undefined) {
+		out += `**Meta:**${entry.changeType === undefined ? "" : ` type=${entry.changeType}`}${entry.urgency === undefined ? "" : ` urgency=${entry.urgency}`}\n`;
+	}
 	if (entry.diff !== undefined) {
 		out += `\n<details><summary>Diff</summary>\n\n\`\`\`diff\n${entry.diff}\n\`\`\`\n\n</details>\n`;
 	}

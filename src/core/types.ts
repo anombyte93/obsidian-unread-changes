@@ -66,6 +66,10 @@ export interface ChangelogEntry {
 	/** e.g. "agent", "human", "automation" */
 	role: string;
 	summary: string;
+	/** open-ended v2 change classification, when supplied */
+	changeType?: string;
+	/** v2 urgency classification, when supplied */
+	urgency?: "decision" | "action" | "fyi";
 	/** unified diff body if present (without the fences) */
 	diff?: string;
 }

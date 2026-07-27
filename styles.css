@@ -1,5 +1,15 @@
 /* Unread Changes plugin styles */
 
+:root {
+	--uc-type-report: var(--color-red, var(--text-accent));
+	--uc-type-canon: var(--color-purple, var(--text-accent));
+	--uc-type-todo: var(--color-yellow, var(--text-accent));
+	--uc-type-uat: var(--color-orange, var(--text-accent));
+	--uc-type-client: var(--color-green, var(--text-accent));
+	--uc-type-project: var(--color-cyan, var(--text-accent));
+	--uc-type-system: var(--color-blue, var(--text-accent));
+}
+
 /* Unread dot on file explorer items */
 .nav-file-title.uc-unread .nav-file-title-content::before,
 .nav-folder-title.uc-has-unread .nav-folder-title-content::before {
@@ -83,6 +93,47 @@
 	cursor: pointer;
 }
 
+.uc-inbox-item > [class^="uc-type-"] {
+	width: fit-content;
+	padding: 1px 5px;
+	border: 1px solid currentColor;
+	border-radius: var(--radius-s);
+	font-size: var(--font-ui-smaller);
+}
+
+.uc-type-report { color: var(--uc-type-report); }
+.uc-type-canon { color: var(--uc-type-canon); }
+.uc-type-todo { color: var(--uc-type-todo); }
+.uc-type-uat { color: var(--uc-type-uat); }
+.uc-type-client { color: var(--uc-type-client); }
+.uc-type-project { color: var(--uc-type-project); }
+.uc-type-system { color: var(--uc-type-system); }
+
+.uc-urgency-decision { font-weight: 700; }
+.uc-urgency-action { font-weight: 600; }
+.uc-urgency-fyi { color: var(--text-muted); }
+
+.uc-inbox-section-header {
+	display: block;
+	width: 100%;
+	padding: 8px 10px;
+	border: 0;
+	background: transparent;
+	color: var(--text-normal);
+	font-weight: 700;
+	text-align: left;
+	cursor: pointer;
+}
+
+.uc-inbox-section-body.uc-inbox-collapsed { display: none; }
+.uc-inbox-trail { opacity: 0.65; }
+.uc-inbox-bump { display: flex; gap: 4px; }
+.uc-inbox-bump button { padding: 1px 6px; }
+
+.uc-banner-text > .uc-urgency-decision { font-weight: 700; }
+.uc-banner-text > .uc-urgency-action { font-weight: 600; }
+.uc-banner-text > .uc-urgency-fyi { color: var(--text-muted); }
+
 .uc-inbox-item:hover {
 	background-color: var(--background-modifier-hover);
 }
@@ -113,16 +164,61 @@
 	-webkit-user-select: text;
 }
 
-.uc-diff-modal .uc-diff-added {
-	background-color: rgba(var(--color-green-rgb), 0.22);
-	text-decoration: none;
+.uc-dv-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	padding: 6px 8px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
 }
 
-.uc-diff-modal .uc-diff-removed {
-	background-color: rgba(var(--color-red-rgb), 0.22);
-	text-decoration: line-through;
+.uc-dv-row {
+	display: grid;
+	grid-template-columns: 3.5em 3.5em 1.5em minmax(0, 1fr);
+	font-family: var(--font-monospace);
+	line-height: 1.5;
+	white-space: pre-wrap;
+	word-break: break-word;
+	user-select: text;
 }
 
+.uc-dv-row.uc-dv-added { background-color: rgba(var(--color-green-rgb), 0.16); }
+.uc-dv-row.uc-dv-removed { background-color: rgba(var(--color-red-rgb), 0.16); }
+.uc-dv-num-old,
+.uc-dv-num-new {
+	padding: 0 6px;
+	color: var(--text-muted);
+	text-align: right;
+	user-select: none;
+}
+.uc-dv-marker { text-align: center; user-select: none; }
+.uc-dv-text { min-width: 0; }
+/* The changed WORDS inside a changed line: a deeper shade of that line's own colour,
+   the way GitHub does it. A third colour here reads as a third meaning. */
+.uc-dv-added .uc-dv-seg-changed { background-color: rgba(var(--color-green-rgb), 0.42); }
+.uc-dv-removed .uc-dv-seg-changed { background-color: rgba(var(--color-red-rgb), 0.42); }
+.uc-dv-collapsed,
+.uc-dv-hunk {
+	padding: 2px 8px;
+	color: var(--text-muted);
+	font-family: var(--font-ui);
+	background-color: var(--background-modifier-hover);
+}
+/* the band spans the whole width instead of sitting in the text column */
+.uc-dv-collapsed .uc-dv-text,
+.uc-dv-hunk .uc-dv-text { grid-column: 1 / -1; }
+.uc-dv-collapsed .uc-dv-num-old,
+.uc-dv-collapsed .uc-dv-num-new,
+.uc-dv-collapsed .uc-dv-marker,
+.uc-dv-hunk .uc-dv-num-old,
+.uc-dv-hunk .uc-dv-num-new,
+.uc-dv-hunk .uc-dv-marker { display: none; }
+.uc-dv-collapsed { cursor: pointer; }
+.uc-dv-collapsed:hover { color: var(--text-normal); }
+.uc-dv-nowrap .uc-dv-row { white-space: pre; overflow-x: auto; word-break: normal; }
+.uc-dv-show-rest { margin: 8px; }
+.uc-dv-wrap-toggle { color: var(--text-muted); }
 .uc-diff-context {
 	color: var(--text-muted);
 }

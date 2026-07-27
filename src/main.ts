@@ -1,5 +1,6 @@
 import { MarkdownView, Menu, Notice, Platform, Plugin, TAbstractFile, TFile, TFolder, debounce } from "obsidian";
 import { UnreadController } from "./controller";
+import { CorrectionsStore, type CorrectionsIO, type Urgency } from "./core/corrections";
 import { ChangelogReader } from "./services/changelog-reader";
 import { LocalStore } from "./services/local-store";
 import { StateSync } from "./services/state-sync";
@@ -15,6 +16,7 @@ export default class UnreadChangesPlugin extends Plugin {
 	private badges: BadgeManager | null = null;
 	private banner: BannerManager | null = null;
 	private store: LocalStore | null = null;
+	private corrections: CorrectionsStore | null = null;
 	private dwellTimer: number | null = null;
 
 	async onload(): Promise<void> {
@@ -37,10 +39,25 @@ export default class UnreadChangesPlugin extends Plugin {
 			changelogReader,
 			deviceId,
 		);
-		this.badges = new BadgeManager(this.app, this.controller, () => this.settings);
-		this.banner = new BannerManager(this.app, this.controller, this.store, () => this.settings);
+		this.corrections = new CorrectionsStore(this.correctionsIO(), deviceId, () => this.settings.correctionsFolder);
 
-		this.registerView(INBOX_VIEW_TYPE, (leaf) => new InboxView(leaf, this.controller!));
+		this.badges = new BadgeManager(this.app, this.controller, () => this.settings, {
+			typeFor: (path) => this.controller?.metaFor(path)?.changeType,
+			urgencyFor: (path) => this.controller?.metaFor(path)?.urgency,
+		});
+		this.banner = new BannerManager(this.app, this.controller, this.store, () => this.settings, {
+			onBump: (path, from, to) => this.handleBump(path, from, to),
+		});
+
+		this.registerView(
+			INBOX_VIEW_TYPE,
+			(leaf) =>
+				new InboxView(leaf, this.controller!, {
+					sectionsEnabled: () => this.settings.inboxSections,
+					recentlyRead: () => this.controller?.recentReads(20) ?? [],
+					onBump: (path, from, to) => this.handleBump(path, from, to),
+				}),
+		);
 		this.addSettingTab(new UnreadChangesSettingTab(this.app, this));
 		this.addRibbonIcon("inbox", "Unread changes", () => void this.activateInbox());
 		this.registerCommands();
@@ -49,6 +66,11 @@ export default class UnreadChangesPlugin extends Plugin {
 		this.controller.onChange(() => {
 			this.badges?.schedule();
 			void this.banner?.reconcile();
+			// type/urgency for newly-unread notes is fetched async, then repainted DIRECTLY —
+			// going back through emitChanged here would recurse into this same listener
+			void this.controller?.refreshMeta().then((changed) => {
+				if (changed) this.badges?.schedule();
+			});
 			// a note can turn unread WHILE focused (sync write) — re-arm the dwell timer
 			this.handleFileFocus();
 		});
@@ -58,9 +80,66 @@ export default class UnreadChangesPlugin extends Plugin {
 		this.app.workspace.onLayoutReady(() => void this.startTracking());
 	}
 
+	/** Vault-adapter IO for the corrections log. Never throws: a half-synced file is "no data". */
+	private correctionsIO(): CorrectionsIO {
+		const adapter = this.app.vault.adapter;
+		return {
+			read: async (path) => {
+				try {
+					return (await adapter.exists(path)) ? await adapter.read(path) : null;
+				} catch {
+					return null;
+				}
+			},
+			write: async (path, content) => {
+				const folder = path.slice(0, path.lastIndexOf("/"));
+				if (folder && !(await adapter.exists(folder))) await adapter.mkdir(folder);
+				await adapter.write(path, content);
+			},
+			list: async (folder) => {
+				try {
+					return (await adapter.exists(folder)) ? (await adapter.list(folder)).files : [];
+				} catch {
+					return [];
+				}
+			},
+		};
+	}
+
+	/** A human overruled an AI's urgency call: record it, then show their answer immediately. */
+	private async handleBump(path: string, from: Urgency, to: Urgency): Promise<void> {
+		this.controller?.setUrgencyOverride(path, to);
+		this.controller?.emitChanged();
+		try {
+			await this.corrections?.record(path, from, to);
+		} catch {
+			new Notice("Could not save that urgency change.");
+		}
+	}
+
+	/** Replay saved corrections so a bump made on another device still shows here. */
+	private async applyStoredCorrections(): Promise<void> {
+		if (!this.corrections || !this.controller) return;
+		let events;
+		try {
+			events = await this.corrections.load();
+		} catch {
+			return;
+		}
+		// load() is newest-first, so the first event seen for a path is the winning one
+		const seen = new Set<string>();
+		for (const event of events) {
+			if (seen.has(event.path)) continue;
+			seen.add(event.path);
+			this.controller.setUrgencyOverride(event.path, event.to);
+		}
+	}
+
 	private async startTracking(): Promise<void> {
 		const controller = this.controller!;
 		await controller.initialize();
+		await this.applyStoredCorrections();
+		await controller.refreshMeta();
 
 		this.registerEvent(
 			this.app.vault.on("modify", (file) => {
