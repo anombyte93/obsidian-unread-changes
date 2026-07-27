@@ -1,6 +1,7 @@
 import { requireApiVersion, WorkspaceLeaf, type App, type View } from "obsidian";
 import type { UnreadController } from "../controller";
 import type { UnreadChangesSettings } from "../settings";
+import { CHANGE_TYPES, typeClass, type Urgency } from "./urgency";
 
 /** The undocumented parts of the file-explorer view we rely on (isolated here). */
 interface FileExplorerItem {
@@ -14,6 +15,11 @@ interface FileExplorerView extends View {
 const FILE_CLASS = "uc-unread";
 const FOLDER_CLASS = "uc-has-unread";
 const COUNT_ATTR = "data-uc-count";
+
+export interface BadgeOptions {
+	typeFor?: (path: string) => string | undefined;
+	urgencyFor?: (path: string) => Urgency | undefined;
+}
 
 /**
  * Decorates the file explorer: unread dot on files/folders, optional rollup count on folders.
@@ -30,6 +36,7 @@ export class BadgeManager {
 		private app: App,
 		private controller: UnreadController,
 		private settings: () => UnreadChangesSettings,
+		private options: BadgeOptions = {},
 	) {}
 
 	/** Coalesced refresh — safe to call often. */
@@ -58,7 +65,12 @@ export class BadgeManager {
 					if (showFolderCounts && count !== undefined) el.setAttribute(COUNT_ATTR, String(count));
 					else el.removeAttribute(COUNT_ATTR);
 				} else {
-					el.classList.toggle(FILE_CLASS, this.pathCandidates(path, item).some((candidate) => unread.has(candidate)));
+					const candidate = this.pathCandidates(path, item).find((value) => unread.has(value));
+					el.classList.toggle(FILE_CLASS, candidate !== undefined);
+					const currentType = candidate ? this.options.typeFor?.(candidate) : undefined;
+					for (const type of CHANGE_TYPES) el.classList.remove(typeClass(type));
+					if (currentType) el.classList.add(typeClass(currentType));
+					for (const urgency of ["decision", "action", "fyi"] as const) el.classList.toggle(`uc-urgency-${urgency}`, candidate !== undefined && this.options.urgencyFor?.(candidate) === urgency);
 				}
 			}
 		}

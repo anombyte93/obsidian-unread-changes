@@ -1,5 +1,15 @@
 /* Unread Changes plugin styles */
 
+:root {
+	--uc-type-report: var(--color-red, var(--text-accent));
+	--uc-type-canon: var(--color-purple, var(--text-accent));
+	--uc-type-todo: var(--color-yellow, var(--text-accent));
+	--uc-type-uat: var(--color-orange, var(--text-accent));
+	--uc-type-client: var(--color-green, var(--text-accent));
+	--uc-type-project: var(--color-cyan, var(--text-accent));
+	--uc-type-system: var(--color-blue, var(--text-accent));
+}
+
 /* Unread dot on file explorer items */
 .nav-file-title.uc-unread .nav-file-title-content::before,
 .nav-folder-title.uc-has-unread .nav-folder-title-content::before {
@@ -82,6 +92,47 @@
 	border-radius: var(--radius-s);
 	cursor: pointer;
 }
+
+.uc-inbox-item > [class^="uc-type-"] {
+	width: fit-content;
+	padding: 1px 5px;
+	border: 1px solid currentColor;
+	border-radius: var(--radius-s);
+	font-size: var(--font-ui-smaller);
+}
+
+.uc-type-report { color: var(--uc-type-report); }
+.uc-type-canon { color: var(--uc-type-canon); }
+.uc-type-todo { color: var(--uc-type-todo); }
+.uc-type-uat { color: var(--uc-type-uat); }
+.uc-type-client { color: var(--uc-type-client); }
+.uc-type-project { color: var(--uc-type-project); }
+.uc-type-system { color: var(--uc-type-system); }
+
+.uc-urgency-decision { font-weight: 700; }
+.uc-urgency-action { font-weight: 600; }
+.uc-urgency-fyi { color: var(--text-muted); }
+
+.uc-inbox-section-header {
+	display: block;
+	width: 100%;
+	padding: 8px 10px;
+	border: 0;
+	background: transparent;
+	color: var(--text-normal);
+	font-weight: 700;
+	text-align: left;
+	cursor: pointer;
+}
+
+.uc-inbox-section-body.uc-inbox-collapsed { display: none; }
+.uc-inbox-trail { opacity: 0.65; }
+.uc-inbox-bump { display: flex; gap: 4px; }
+.uc-inbox-bump button { padding: 1px 6px; }
+
+.uc-banner-text > .uc-urgency-decision { font-weight: 700; }
+.uc-banner-text > .uc-urgency-action { font-weight: 600; }
+.uc-banner-text > .uc-urgency-fyi { color: var(--text-muted); }
 
 .uc-inbox-item:hover {
 	background-color: var(--background-modifier-hover);
