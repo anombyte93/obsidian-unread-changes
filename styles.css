@@ -222,3 +222,19 @@
 .uc-diff-context {
 	color: var(--text-muted);
 }
+
+/* Send to Astra modal */
+.uc-astra-context {
+	margin-bottom: 10px;
+	padding: 8px 10px;
+	border-radius: var(--radius-s);
+	background-color: var(--background-secondary);
+	font-size: var(--font-ui-smaller);
+}
+.uc-astra-note { font-family: var(--font-monospace); word-break: break-all; }
+.uc-astra-meta { color: var(--text-muted); margin-top: 2px; }
+.uc-astra-comment {
+	width: 100%;
+	resize: vertical;
+	font-family: inherit;
+}

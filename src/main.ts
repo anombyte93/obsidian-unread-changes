@@ -1,4 +1,4 @@
-import { MarkdownView, Menu, Notice, Platform, Plugin, TAbstractFile, TFile, TFolder, debounce } from "obsidian";
+import { MarkdownView, Menu, Notice, Platform, Plugin, TAbstractFile, TFile, TFolder, debounce, requestUrl } from "obsidian";
 import { UnreadController } from "./controller";
 import { CorrectionsStore, type CorrectionsIO, type Urgency } from "./core/corrections";
 import { ChangelogReader } from "./services/changelog-reader";
@@ -9,6 +9,7 @@ import { BadgeManager } from "./ui/badges";
 import { BannerManager } from "./ui/banner";
 import { DiffModal } from "./ui/diff-modal";
 import { INBOX_VIEW_TYPE, InboxView } from "./ui/inbox-view";
+import { SendToAstraModal } from "./ui/send-to-astra-modal";
 
 export default class UnreadChangesPlugin extends Plugin {
 	settings: UnreadChangesSettings = { ...DEFAULT_SETTINGS };
@@ -214,6 +215,68 @@ export default class UnreadChangesPlugin extends Plugin {
 		}, this.settings.dwellSeconds * 1000);
 	}
 
+	/**
+	 * Hand a note to Astra with a comment. Everything she needs about the note is
+	 * gathered here so the modal only has to collect what Hayden wants done.
+	 */
+	private async openSendToAstra(path: string): Promise<void> {
+		const entry = await this.controller?.changelogReader.latestFor(path, 0).catch(() => null);
+		const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+		const selection = view?.editor?.getSelection() || null;
+
+		new SendToAstraModal(this.app, {
+			context: {
+				notePath: path,
+				author: entry?.author ?? null,
+				summary: entry?.summary ?? null,
+				changedAtMs: entry?.at ?? null,
+				nowMs: Date.now(),
+				selection,
+			},
+			send: (message) => this.deliverToAstra(message),
+		}).open();
+	}
+
+	/**
+	 * POST to the local Moll-E daemon, which resolves the target and delivers into
+	 * her live session.
+	 *
+	 * Every failure is turned into a sentence Hayden can act on. A generic
+	 * "request failed" would leave him unsure whether his instruction landed, and
+	 * an instruction he believes was delivered but wasn't is the worst outcome
+	 * this feature can produce.
+	 */
+	private async deliverToAstra(message: string): Promise<void> {
+		const base = this.settings.astraEndpoint.replace(/\/+$/, "");
+		const target = this.settings.astraTarget;
+
+		// requestUrl, not fetch: a plugin's fetch is subject to CORS and would be
+		// blocked calling a local daemon. requestUrl goes through Obsidian's own
+		// networking and works on every platform.
+		let res: { status: number; json?: unknown };
+		try {
+			res = await requestUrl({
+				url: `${base}/discord/prompt`,
+				method: "POST",
+				contentType: "application/json",
+				body: JSON.stringify({ session: target, text: message }),
+				throw: false,
+			});
+		} catch {
+			// Almost always: the daemon is not running, or this is a device that
+			// cannot reach it. Say which, rather than showing a network trace.
+			throw new Error(`could not reach Moll-E at ${base}. Is it running on this machine?`);
+		}
+
+		if (res.status === 404) {
+			const body = res.json as { hint?: string; error?: string } | undefined;
+			throw new Error(body?.hint ?? body?.error ?? `no live session for "${target}"`);
+		}
+		if (res.status < 200 || res.status >= 300) {
+			throw new Error(`Moll-E returned ${res.status}`);
+		}
+	}
+
 	private registerCommands(): void {
 		this.addCommand({
 			id: "open-inbox",
@@ -255,6 +318,16 @@ export default class UnreadChangesPlugin extends Plugin {
 			},
 		});
 		this.addCommand({
+			id: "send-to-astra",
+			name: "Send to Astra",
+			checkCallback: (checking) => {
+				const path = this.activeNotePath();
+				if (!path) return false;
+				if (!checking) void this.openSendToAstra(path);
+				return true;
+			},
+		});
+		this.addCommand({
 			id: "show-diff",
 			name: "Show changes since last read",
 			checkCallback: (checking) => {
@@ -283,6 +356,16 @@ export default class UnreadChangesPlugin extends Plugin {
 			this.app.workspace.on("file-menu", (menu: Menu, file: TAbstractFile) => {
 				const controller = this.controller;
 				if (!controller) return;
+				// Offered on any markdown note, tracked or not: handing something to
+				// Astra has nothing to do with whether it is being watched for changes.
+				if (file instanceof TFile && file.extension === "md") {
+					menu.addItem((item) =>
+						item
+							.setTitle("Send to Astra")
+							.setIcon("send")
+							.onClick(() => void this.openSendToAstra(file.path)),
+					);
+				}
 				if (file instanceof TFile && controller.isTrackedNote(file.path)) {
 					if (controller.isUnread(file.path)) {
 						menu.addItem((item) =>

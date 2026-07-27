@@ -18,6 +18,14 @@ export interface UnreadChangesSettings {
 	showFolderCounts: boolean;
 	showBanner: boolean;
 	diffWrapLines: boolean;
+	/** Local Moll-E daemon that delivers "Send to Astra" into her live session. */
+	astraEndpoint: string;
+	/**
+	 * Who to send to. An alias like "astra" is resolved by the daemon to whichever
+	 * generation is currently alive, so this never needs updating when she is
+	 * reincarnated. A literal session name also works.
+	 */
+	astraTarget: string;
 }
 
 export const DEFAULT_SETTINGS: UnreadChangesSettings = {
@@ -32,6 +40,8 @@ export const DEFAULT_SETTINGS: UnreadChangesSettings = {
 	showFolderCounts: true,
 	showBanner: true,
 	diffWrapLines: true,
+	astraEndpoint: "http://127.0.0.1:3100",
+	astraTarget: "astra",
 };
 
 /** Folders that must never be tracked: the exact state + changelog folders, plus user extras. */
@@ -173,6 +183,29 @@ export class UnreadChangesSettingTab extends PluginSettingTab {
 			.addText((text) =>
 				text.setValue(this.plugin.settings.correctionsFolder).onChange(async (value) => {
 					this.plugin.settings.correctionsFolder = value.replace(/\/+$/, "") || "_unread/corrections";
+					await this.plugin.saveSettings();
+				}),
+			);
+
+		new Setting(containerEl).setName("Send to Astra").setHeading();
+		containerEl.createEl("p", {
+			text: "Hand a note to your assistant with a comment, from the note itself. Desktop only: it talks to a daemon running on this machine.",
+		});
+		new Setting(containerEl)
+			.setName("Send to")
+			.setDesc('An alias like "astra" is resolved to whichever generation is running, so this keeps working when she is restarted. A session name also works.')
+			.addText((text) =>
+				text.setValue(this.plugin.settings.astraTarget).onChange(async (value) => {
+					this.plugin.settings.astraTarget = value.trim() || "astra";
+					await this.plugin.saveSettings();
+				}),
+			);
+		new Setting(containerEl)
+			.setName("Moll-E address")
+			.setDesc("The local daemon that delivers the message. Change this only if you moved it.")
+			.addText((text) =>
+				text.setValue(this.plugin.settings.astraEndpoint).onChange(async (value) => {
+					this.plugin.settings.astraEndpoint = value.trim().replace(/\/+$/, "") || "http://127.0.0.1:3100";
 					await this.plugin.saveSettings();
 				}),
 			);
