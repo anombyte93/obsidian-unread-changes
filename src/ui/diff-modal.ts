@@ -1,7 +1,9 @@
 import { App, Modal, TFile } from "obsidian";
-import { diffLines } from "diff";
 import type { UnreadController } from "../controller";
 import type { LocalStore } from "../services/local-store";
+import type { UnreadChangesSettings } from "../settings";
+import { collapseContext, diffTexts, parseUnifiedDiff } from "../core/unified-diff";
+import { renderDiff } from "./diff-view";
 
 /**
  * Shows what changed in a note: current content vs the snapshot taken when it
@@ -31,39 +33,41 @@ export class DiffModal extends Modal {
 
 		if (snapshot) {
 			body.createEl("p", { cls: "uc-diff-context", text: "Compared to the version you last read on this device:" });
-			this.renderDiff(body, snapshot.content, current);
+			this.renderSnapshot(body, snapshot.content, current);
 			return;
 		}
 
 		const entry = await this.controller.changelogReader.latestFor(this.path, 0);
 		if (entry?.diff) {
 			body.createEl("p", { cls: "uc-diff-context", text: `Latest changelog diff (${entry.author}, ${entry.timestamp}):` });
-			const pre = body.createEl("pre");
-			pre.createEl("code", { text: entry.diff });
+			renderDiff(body, collapseContext(parseUnifiedDiff(entry.diff)), this.viewOptions());
 			return;
 		}
 
 		body.setText("No earlier version available yet — diffs appear once the note has been read on this device or has a changelog entry.");
 	}
 
-	private renderDiff(body: HTMLElement, before: string, after: string): void {
+	private renderSnapshot(body: HTMLElement, before: string, after: string): void {
 		if (before === after) {
 			body.createEl("p", { text: "Content is identical to the version you last read." });
 			return;
 		}
-		const pre = body.createEl("pre");
-		for (const part of diffLines(before, after)) {
-			const cls = part.added ? "uc-diff-added" : part.removed ? "uc-diff-removed" : "uc-diff-context";
-			// collapse long unchanged runs to keep the modal scannable
-			let text = part.value;
-			if (!part.added && !part.removed) {
-				const lines = text.split("\n");
-				if (lines.length > 8) {
-					text = [...lines.slice(0, 3), `… ${lines.length - 6} unchanged lines …`, ...lines.slice(-3)].join("\n");
-				}
-			}
-			pre.createSpan({ cls, text });
-		}
+		renderDiff(body, collapseContext(diffTexts(before, after)), this.viewOptions());
+	}
+
+	private viewOptions(): { wrap: boolean; onToggleWrap: (wrap: boolean) => void } {
+		const settings = this.currentSettings();
+		return {
+			wrap: settings?.diffWrapLines ?? true,
+			onToggleWrap: (wrap) => {
+				if (settings) settings.diffWrapLines = wrap;
+			},
+		};
+	}
+
+	private currentSettings(): UnreadChangesSettings | undefined {
+		const source = this.controller as unknown as { settings?: () => UnreadChangesSettings };
+		return source.settings?.();
 	}
 
 	onClose(): void {

@@ -17,6 +17,7 @@ export interface UnreadChangesSettings {
 	excludedFolders: string[];
 	showFolderCounts: boolean;
 	showBanner: boolean;
+	diffWrapLines: boolean;
 }
 
 export const DEFAULT_SETTINGS: UnreadChangesSettings = {
@@ -30,6 +31,7 @@ export const DEFAULT_SETTINGS: UnreadChangesSettings = {
 	excludedFolders: [],
 	showFolderCounts: true,
 	showBanner: true,
+	diffWrapLines: true,
 };
 
 /** Folders that must never be tracked: the exact state + changelog folders, plus user extras. */
@@ -106,6 +108,16 @@ export class UnreadChangesSettingTab extends PluginSettingTab {
 					this.plugin.settings.showBanner = value;
 					await this.plugin.saveSettings();
 					this.plugin.controller?.emitChanged();
+				}),
+			);
+
+		new Setting(containerEl)
+			.setName("Wrap diff lines")
+			.setDesc("Wrap long diff lines for easier reading on a phone.")
+			.addToggle((toggle) =>
+				toggle.setValue(this.plugin.settings.diffWrapLines).onChange(async (value) => {
+					this.plugin.settings.diffWrapLines = value;
+					await this.plugin.saveSettings();
 				}),
 			);
 
