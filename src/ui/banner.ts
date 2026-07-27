@@ -4,12 +4,17 @@ import type { UnreadChangesSettings } from "../settings";
 import type { LocalStore } from "../services/local-store";
 import { DiffModal } from "./diff-modal";
 import { timeAgo } from "./format";
+import { normaliseUrgency, URGENCY_LABEL, URGENCY_MARKER, type Urgency } from "./urgency";
 
 interface StickyBanner {
 	path: string;
 	/** lastReadAt captured when the banner FIRST appeared — markRead advancing
 	 * read-state later must not make the attribution vanish mid-read. */
 	sinceMs: number;
+}
+
+export interface BannerOptions {
+	onBump?: (path: string, from: Urgency, to: Urgency) => void | Promise<void>;
 }
 
 /**
@@ -30,6 +35,7 @@ export class BannerManager {
 		private controller: UnreadController,
 		private store: LocalStore,
 		private settings: () => UnreadChangesSettings,
+		private options: BannerOptions = {},
 	) {}
 
 	async reconcile(): Promise<void> {
@@ -85,6 +91,9 @@ export class BannerManager {
 			(await this.controller.changelogReader.latestFor(path, 0));
 		const text = banner.createDiv({ cls: "uc-banner-text" });
 		const isUnread = this.controller.isUnread(path);
+		const urgency = normaliseUrgency(entry?.urgency);
+		text.createSpan({ cls: `uc-urgency-${urgency}`, text: `${URGENCY_MARKER[urgency]} ${URGENCY_LABEL[urgency]}` });
+		text.createSpan({ text: " · " });
 		if (entry) {
 			text.createSpan({ text: "Changed by " });
 			text.createSpan({ cls: "uc-author", text: entry.author });
@@ -102,6 +111,12 @@ export class BannerManager {
 		}
 
 		const actions = banner.createDiv({ cls: "uc-banner-actions" });
+		const up = actions.createEl("button", { text: "↑" });
+		up.disabled = urgency === "decision";
+		up.addEventListener("click", () => void this.bump(path, urgency, urgency === "fyi" ? "action" : "decision"));
+		const down = actions.createEl("button", { text: "↓" });
+		down.disabled = urgency === "fyi";
+		down.addEventListener("click", () => void this.bump(path, urgency, urgency === "decision" ? "action" : "fyi"));
 		const changelogFile = this.controller.changelogReader.changelogFile(path);
 		if (changelogFile) {
 			actions.createEl("button", { text: "Changelog" }).addEventListener("click", () => {
@@ -119,6 +134,10 @@ export class BannerManager {
 				this.controller.markUnread(path);
 			}
 		});
+	}
+
+	private async bump(path: string, from: Urgency, to: Urgency): Promise<void> {
+		await this.options.onBump?.(path, from, to);
 	}
 
 	private remove(leafId: string): void {
