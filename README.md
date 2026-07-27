@@ -1,92 +1,54 @@
-# Unread Changes — Obsidian plugin
+# Unread Changes
 
-Unread-message awareness for a vault co-edited by humans and AI agents. When anyone
-(or anything) other than you changes a note, it behaves like an unread message:
+See what changed in a shared Obsidian vault before an important update slips past you. Unread Changes marks notes changed by another device, collaborator, or automation, then gives you the context and controls to review them.
 
-- 🔵 **Unread dot** on the note in the file explorer, with rollup counts on folders
-- 📥 **Unread inbox** side pane: every unread note with who changed it and a
-  plain-English summary, plus a **Mark all as read** button
-- 📄 **Banner** above changed notes (virtual — your files are never modified):
-  *"Changed by claude (session xyz) · 2 h ago — reprioritised the fix wave"* with
-  **[Changelog] [Diff] [Mark read / Mark unread]** actions — the button toggles
-  based on the note's live read state, so you can reverse a read from the banner
-- 🔍 **Diff** of the note vs the version you last read (per-device snapshots), plus
-  exact per-write diffs from the changelog
-- 👤 **Attribution**: AI writes are stamped by the writer; your own edits never light
-  up; unattributed external changes are labelled as such
-- ✅ **Auto mark-as-read** after a configurable dwell (or instant / manual-only), with
-  read-state **synced across your devices** conflict-free
-- 🗂 **Audit trail**: every stamped change appends to `_changelog/<note path>` — plain
-  markdown notes you can browse, search, and link like anything else
+![Screenshot of Unread Changes in Obsidian](docs/screenshot.png)
 
-Design doc: [docs/DESIGN.md](docs/DESIGN.md) (architecture, validated sync model,
-built-vs-designed cut-line).
+## What you get
 
-## Why
+- A blue unread dot on changed notes, with dots and optional unread counts on their folders.
+- An unread inbox showing changed notes, attribution, and a plain-English summary when one is available.
+- A virtual banner above a changed note with links to its changelog and diff.
+- Mark a note as read or unread from the banner, file menu, or command palette.
+- Mark all inbox items as read, or mark a folder as read.
+- Read state that syncs across devices without modifying your note content.
+- Automatic read marking after a configurable dwell, instant marking, or manual-only control.
+- Per-write changelog notes with attribution and exact diffs.
 
-As vaults become shared context layers — synced across devices, edited by
-collaborators and increasingly by AI agents — sync alone gives you the latest
-version of every file but no confidence you've actually *seen* it. Important
-edits get silently missed, and there's no record of who changed what or why.
-This plugin makes awareness sync along with the files: what changed, who changed
-it, why, and whether you've reviewed it.
+Your own edits do not create unread alerts on the device where you made them. Notes are never modified to display the banner.
 
-## How it works (short version)
+In development: sectioned inbox views and urgency colours are not shipped yet.
 
-- **Change detection** is content-hash based, never `mtime >` (sync tools rewrite
-  mtimes): a persisted per-device baseline catches changes made while Obsidian was
-  closed; vault events catch live ones; both feed one unread set.
-- **Read-state** lives in `_unread/state/<deviceId>.json` — one file per device, each
-  written only by its own device, merged newest-wins on read. No sync conflicts by
-  construction (validated against remotely-save and Nextcloud desktop client
-  semantics — see DESIGN.md §3.1).
-- **Attribution** comes from `_changelog/<note path>` entries with the format:
+## Install
 
-  ```markdown
-  ## 2026-07-09T14:30:00+08:00 — claude (session xyz) · agent
-  **Summary:** Closed milestone 2 and scoped milestone 4.
+When Unread Changes is available in the Community Plugins browser:
 
-  <details><summary>Diff</summary>
+1. Open **Settings → Community plugins → Browse**.
+2. Search for **Unread Changes** and select **Install**.
+3. Select **Enable**.
 
-  ```diff
-  …
-  ```
+For local testing, copy `main.js`, `manifest.json`, and `styles.css` into `<vault>/.obsidian/plugins/unread-changes/`, then enable the plugin in **Settings → Community plugins**.
 
-  </details>
-  ```
+## Settings
 
-  Agents, scripts, or automations writing to the vault stamp these via
-  [`scripts/vault_write.py`](scripts/vault_write.py). The format contract lives in
-  `src/core/changelog.ts` + `vault_write.py` — keep them in sync.
+Open **Settings → Unread Changes** to choose:
 
-## Install (per device)
+- Your device name for attribution.
+- Whether notes become read after a few seconds, immediately, or only manually.
+- The dwell time used by automatic marking.
+- Whether folder unread counts and changed-note banners are shown.
+- Folders to exclude from tracking.
+- The folders used for synced read state and changelog notes.
 
-1. Copy `main.js`, `manifest.json`, `styles.css` into
-   `<vault>/.obsidian/plugins/unread-changes/`
-2. Enable **Unread Changes** in Settings → Community plugins
-3. First run seeds every note as *read* — badges appear only for changes after install.
-
-Mobile (iOS/Android) is supported (`isDesktopOnly: false`, no Node APIs, no git).
-If you sync with remotely-save, enable scheduled sync or sync-on-save — badge
-propagation across devices is bounded by sync cadence.
+The plugin works on desktop and mobile. A sync service is needed for read state and badges to travel between devices.
 
 ## Development
 
 ```bash
 npm install
-npm run dev      # watch build (set OUTDIR=<vault>/.obsidian/plugins/unread-changes to build into a test vault)
-npm test         # vitest unit tests (obsidian module stubbed)
-npm run build    # typecheck + production bundle
-python3 scripts/vault_write.py --self-test
+npm test
+npm run build
+npm run lint
 ```
 
-Develop against a disposable test vault (there's a gitignored `dev-vault/`), never a
-live one. End-to-end verification runs a real Obsidian with
-`--remote-debugging-port=9222` and drives/inspects it over CDP.
-
-## Status
-
-v1 core (badges, read-state sync, inbox, banner, diffs, attribution, AI-side stamping)
-is built and verified end-to-end in Obsidian 1.12.7. Phase-2 items (plugin-side
-changelog entries for human edits, watcher-generated summaries for unattributed
-changes, digest notes, store packaging) are designed in DESIGN.md §5.
+The MIT licence is included in [LICENSE](LICENSE).
