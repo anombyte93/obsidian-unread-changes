@@ -43,8 +43,9 @@ function parseFile(content: string): CorrectionsFile | null {
 		if (!value || typeof value !== "object") return null;
 		const file = value as Record<string, unknown>;
 		if (file.version !== 1 || typeof file.deviceId !== "string" || !Array.isArray(file.events)) return null;
-		if (!file.events.every(isCorrectionEvent)) return null;
-		return { version: 1, deviceId: file.deviceId, events: file.events };
+		// One malformed event must not discard a device's whole history: this file rides
+		// Nextcloud sync and can be read mid-write, so keep every event that parses.
+		return { version: 1, deviceId: file.deviceId, events: file.events.filter(isCorrectionEvent) };
 	} catch {
 		return null;
 	}

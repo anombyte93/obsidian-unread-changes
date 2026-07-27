@@ -92,3 +92,36 @@ describe("CorrectionsStore", () => {
 		expect(io.files.get("_unread/corrections/other.json")).toContain('"deviceId":"other"');
 	});
 });
+
+describe("CorrectionsStore tolerance (orchestrator integration)", () => {
+	test("one malformed event does not discard the rest of that device's history", async () => {
+		const io = new FakeCorrectionsIO();
+		io.files.set(
+			"_unread/corrections/phone.json",
+			JSON.stringify({
+				version: 1,
+				deviceId: "phone",
+				events: [
+					{ path: "Reports/a.md", at: 300, from: "fyi", to: "action", deviceId: "phone" },
+					{ path: "Reports/b.md", at: 200, from: "fyi", to: "sideways", deviceId: "phone" },
+					{ path: "Reports/c.md", at: 100, from: null, to: "decision", deviceId: "phone" },
+				],
+			}),
+		);
+		const store = new CorrectionsStore(io, "laptop", () => "_unread/corrections");
+
+		const events = await store.load();
+
+		// the bad middle event is dropped; a half-synced file must not erase real corrections
+		expect(events.map((e) => e.path)).toEqual(["Reports/a.md", "Reports/c.md"]);
+	});
+
+	test("a file that is not valid JSON at all is still skipped whole", async () => {
+		const io = new FakeCorrectionsIO();
+		io.files.set("_unread/corrections/phone.json", "{ not json");
+		io.files.set("_unread/corrections/laptop.json", file("laptop", [{ path: "x.md", at: 5, from: null, to: "fyi", deviceId: "laptop" }]));
+		const store = new CorrectionsStore(io, "laptop", () => "_unread/corrections");
+
+		expect((await store.load()).map((e) => e.path)).toEqual(["x.md"]);
+	});
+});

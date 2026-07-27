@@ -110,8 +110,8 @@ export class UnreadChangesSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
-			.setName("Group the inbox into Needs you / Reads / Trail")
-			.setDesc("Organise the inbox into sections for notes needing your attention, reading and context.")
+			.setName("Group the inbox into sections")
+			.setDesc("Splits the inbox into three parts instead of one flat list: what needs you, what to read, and what you have already seen.")
 			.addToggle((toggle) =>
 				toggle.setValue(this.plugin.settings.inboxSections).onChange(async (value) => {
 					this.plugin.settings.inboxSections = value;
