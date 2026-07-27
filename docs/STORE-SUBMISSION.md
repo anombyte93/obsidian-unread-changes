@@ -1,8 +1,26 @@
 # Store submission
 
+## Status: ALREADY SUBMITTED AND LISTED (verified 2026-07-27)
+
+This plugin is already in the Obsidian community store. Verified against upstream
+`obsidianmd/obsidian-releases@master`: `community-plugins.json` index 5535 carries
+
+```json
+{ "id": "unread-changes", "name": "Unread Changes", "author": "Hayden / Atlas-AI", "repo": "anombyte93/obsidian-unread-changes" }
+```
+
+and `community-plugin-stats.json` reports 35 downloads. **There is no submission PR to open.**
+The rest of this document was written as though the plugin were unsubmitted; it is retained
+for the readiness criteria, which remain a useful pre-release checklist, but the submission
+section below is superseded by this note.
+
+**To ship an update, cut a release.** The store serves whatever the repo's latest GitHub
+release contains, so a tagged release with the three assets is the entire delivery path.
+See the release runbook at the end of this document.
+
 ## Readiness checklist
 
-Verdict: ready to submit.
+Verdict: ready to submit (assessed at 0.1.2; the criteria still hold at 0.2.0).
 
 ### `manifest.json`
 
@@ -45,11 +63,16 @@ Verdict: ready to submit.
 - PASS, no hard-coded styling requiring migration to `styles.css` was found in `src/`; UI styling is applied through classes and attributes, with styles in `styles.css`.
 - PASS, no `any` casts around Obsidian internals found in `src/`. The internal API adapters use narrower `unknown` casts, for example `src/main.ts:106-107` and `src/ui/badges.ts:88-92`.
 
-## The submission step
+## The submission step — SUPERSEDED, see the status note at the top
 
-**This fires only on Hayden's explicit instruction and has not been run.**
+This section is kept only so the record shows what was planned. It is **not** a live
+procedure: the entry below is already present upstream, and the `gh pr create` command that
+followed it was wrong. It used `--head anombyte93:wave1b/store-prep`, a branch of the PLUGIN
+repo. A submission PR's head must be a branch on a fork of `obsidianmd/obsidian-releases`
+containing the edited `community-plugins.json`. Running the old command would have opened a
+pull request from the wrong repository entirely.
 
-Add this object to the array in `community-plugins.json` in `obsidianmd/obsidian-releases`:
+The entry that is already live upstream:
 
 ```json
 {
@@ -61,7 +84,11 @@ Add this object to the array in `community-plugins.json` in `obsidianmd/obsidian
 }
 ```
 
-After the source branch is pushed to the `anombyte93` fork, this is the exact command to open the PR:
+The command that used to sit here named the wrong `--head` and must not be run. If a
+resubmission is ever genuinely needed, the shape is: fork `obsidianmd/obsidian-releases`,
+branch from `upstream/master`, append the entry to `community-plugins.json`, push to the
+FORK, then `gh pr create --repo obsidianmd/obsidian-releases --base master --head
+<you>:<branch>`. The original, kept only as a record of the mistake:
 
 ```bash
 gh pr create --repo obsidianmd/obsidian-releases --base master --head anombyte93:wave1b/store-prep --title "Add Unread Changes" --body "## Plugin submission
