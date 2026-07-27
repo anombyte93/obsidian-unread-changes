@@ -92,7 +92,15 @@ export function parseUnifiedDiff(text: string): DiffModel {
 		let inHunk = false;
 		for (const raw of text.replace(/\r\n/g, "\n").split("\n")) {
 			const hunk = raw.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
-			if (hunk) { oldLine = Number(hunk[1]!); newLine = Number(hunk[2]!); inHunk = true; continue; }
+			if (hunk) {
+				// A unified diff carries no text between hunks, so mark the jump: without this the
+				// line numbers leap silently and two separate edits read as one continuous block.
+				if (inHunk) rows.push({ kind: "hunk", text: `⋯ skipped to line ${hunk[2]!}` });
+				oldLine = Number(hunk[1]!);
+				newLine = Number(hunk[2]!);
+				inHunk = true;
+				continue;
+			}
 			if (!inHunk || raw.startsWith("\\ No newline")) continue;
 			const marker = raw[0];
 			if (marker === " ") rows.push({ kind: "context", oldLine: oldLine++, newLine: newLine++, text: raw.slice(1) });

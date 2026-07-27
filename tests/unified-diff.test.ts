@@ -53,3 +53,36 @@ describe("unified diff model", () => {
 		expect(lopsided.rows.filter((row) => row.kind === "removed")[0]?.segments).toBeUndefined();
 	});
 });
+
+describe("hunk boundaries (orchestrator integration)", () => {
+	test("a jump between hunks is marked, so line numbers never leap silently", () => {
+		const model = parseUnifiedDiff(
+			[
+				"--- a/Notes.md",
+				"+++ b/Notes.md",
+				"@@ -1,2 +1,3 @@",
+				" first",
+				"+inserted near the top",
+				" second",
+				"@@ -80,2 +81,3 @@",
+				" eighty",
+				"+inserted much later",
+				" eighty one",
+			].join("\n"),
+		);
+
+		const hunks = model.rows.filter((row) => row.kind === "hunk");
+		expect(hunks).toHaveLength(1); // between the two hunks, never before the first
+		expect(hunks[0]!.text).toContain("81");
+
+		// numbering restarts from the second hunk header rather than continuing
+		const added = model.rows.filter((row) => row.kind === "added");
+		expect(added.map((row) => row.newLine)).toEqual([2, 82]);
+		expect(model.added).toBe(2);
+	});
+
+	test("a single-hunk diff gets no separator row", () => {
+		const model = parseUnifiedDiff(["@@ -1,1 +1,2 @@", " keep", "+add"].join("\n"));
+		expect(model.rows.some((row) => row.kind === "hunk")).toBe(false);
+	});
+});

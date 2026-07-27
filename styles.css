@@ -194,14 +194,27 @@
 }
 .uc-dv-marker { text-align: center; user-select: none; }
 .uc-dv-text { min-width: 0; }
-.uc-dv-seg-changed { background-color: rgba(var(--color-yellow-rgb), 0.35); }
-.uc-dv-collapsed {
+/* The changed WORDS inside a changed line: a deeper shade of that line's own colour,
+   the way GitHub does it. A third colour here reads as a third meaning. */
+.uc-dv-added .uc-dv-seg-changed { background-color: rgba(var(--color-green-rgb), 0.42); }
+.uc-dv-removed .uc-dv-seg-changed { background-color: rgba(var(--color-red-rgb), 0.42); }
+.uc-dv-collapsed,
+.uc-dv-hunk {
 	padding: 2px 8px;
 	color: var(--text-muted);
 	font-family: var(--font-ui);
-	cursor: pointer;
 	background-color: var(--background-modifier-hover);
 }
+/* the band spans the whole width instead of sitting in the text column */
+.uc-dv-collapsed .uc-dv-text,
+.uc-dv-hunk .uc-dv-text { grid-column: 1 / -1; }
+.uc-dv-collapsed .uc-dv-num-old,
+.uc-dv-collapsed .uc-dv-num-new,
+.uc-dv-collapsed .uc-dv-marker,
+.uc-dv-hunk .uc-dv-num-old,
+.uc-dv-hunk .uc-dv-num-new,
+.uc-dv-hunk .uc-dv-marker { display: none; }
+.uc-dv-collapsed { cursor: pointer; }
 .uc-dv-collapsed:hover { color: var(--text-normal); }
 .uc-dv-nowrap .uc-dv-row { white-space: pre; overflow-x: auto; word-break: normal; }
 .uc-dv-show-rest { margin: 8px; }

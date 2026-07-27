@@ -39,7 +39,6 @@ export function renderDiff(container: HTMLElement, model: DiffModel, options: Di
 				for (const hidden of row.hidden ?? []) parent.insertBefore(renderRow(hidden, parent), collapsed);
 				collapsed.remove();
 			});
-			container.appendChild(collapsed);
 		} else renderRow(row, container);
 	}
 	if (rows.length > 400) container.createEl("button", { cls: "uc-dv-show-rest", text: "Show the rest" }).addEventListener("click", (event) => {
