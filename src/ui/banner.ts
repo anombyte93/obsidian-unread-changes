@@ -111,9 +111,14 @@ export class BannerManager {
 		actions.createEl("button", { text: "Diff" }).addEventListener("click", () => {
 			new DiffModal(this.app, this.controller, this.store, path).open();
 		});
-		const markButton = actions.createEl("button", { text: isUnread ? "Mark read" : "✓ Read" });
-		markButton.disabled = !isUnread;
-		markButton.addEventListener("click", () => void this.controller.markRead(path));
+		const markButton = actions.createEl("button", { text: isUnread ? "Mark read" : "Mark unread" });
+		markButton.addEventListener("click", () => {
+			if (this.controller.isUnread(path)) {
+				void this.controller.markRead(path);
+			} else {
+				this.controller.markUnread(path);
+			}
+		});
 	}
 
 	private remove(leafId: string): void {

@@ -1,4 +1,4 @@
-import { ItemView, TFile, WorkspaceLeaf } from "obsidian";
+import { ItemView, Notice, TFile, WorkspaceLeaf } from "obsidian";
 import type { UnreadController } from "../controller";
 import { timeAgo } from "./format";
 
@@ -15,6 +15,8 @@ export class InboxView extends ItemView {
 	private unsubscribe: (() => void) | null = null;
 	/** redraw is async (changelog reads) — stale generations must abort, not interleave */
 	private redrawGeneration = 0;
+	/** view-level pending flag so controller-triggered redraws can't spawn a second active bulk button */
+	private markingAllRead = false;
 
 	constructor(
 		leaf: WorkspaceLeaf,
@@ -74,6 +76,13 @@ export class InboxView extends ItemView {
 			return;
 		}
 
+		const header = container.createDiv({ cls: "uc-inbox-header" });
+		const bulkBtn = header.createEl("button", {
+			text: this.markingAllRead ? "Marking all as read\u2026" : "Mark all as read",
+		});
+		bulkBtn.disabled = this.markingAllRead;
+		bulkBtn.addEventListener("click", () => void this.markAllAsRead());
+
 		for (const { info, file, entry } of resolved) {
 			const item = container.createDiv({ cls: "uc-inbox-item" });
 			item.createDiv({ cls: "uc-inbox-title", text: file.basename });
@@ -88,6 +97,19 @@ export class InboxView extends ItemView {
 			item.addEventListener("click", (event) => {
 				void this.app.workspace.getLeaf(event.ctrlKey || event.metaKey).openFile(file);
 			});
+		}
+	}
+
+	private async markAllAsRead(): Promise<void> {
+		if (this.markingAllRead) return;
+		this.markingAllRead = true;
+		try {
+			await this.controller.markAllRead();
+		} catch {
+			new Notice("Not every note could be marked read.");
+		} finally {
+			this.markingAllRead = false;
+			void this.redraw();
 		}
 	}
 }

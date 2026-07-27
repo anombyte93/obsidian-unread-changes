@@ -1,7 +1,8 @@
 /* Unread Changes plugin styles */
 
 /* Unread dot on file explorer items */
-.nav-file-title.uc-unread .nav-file-title-content::before {
+.nav-file-title.uc-unread .nav-file-title-content::before,
+.nav-folder-title.uc-has-unread .nav-folder-title-content::before {
 	content: "";
 	display: inline-block;
 	width: 8px;

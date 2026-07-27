@@ -5,10 +5,11 @@ Unread-message awareness for a vault co-edited by humans and AI agents. When any
 
 - 🔵 **Unread dot** on the note in the file explorer, with rollup counts on folders
 - 📥 **Unread inbox** side pane: every unread note with who changed it and a
-  plain-English summary
+  plain-English summary, plus a **Mark all as read** button
 - 📄 **Banner** above changed notes (virtual — your files are never modified):
   *"Changed by claude (session xyz) · 2 h ago — reprioritised the fix wave"* with
-  **[Changelog] [Diff] [Mark read]** actions
+  **[Changelog] [Diff] [Mark read / Mark unread]** actions — the button toggles
+  based on the note's live read state, so you can reverse a read from the banner
 - 🔍 **Diff** of the note vs the version you last read (per-device snapshots), plus
   exact per-write diffs from the changelog
 - 👤 **Attribution**: AI writes are stamped by the writer; your own edits never light

@@ -108,7 +108,8 @@ re-runs layer 1.
 
 ### 3.3 UI surfaces
 
-- **Explorer badges**: dot on unread files, rolled-up count on ancestor folders.
+- **Explorer badges**: dot on unread files and ancestor folders, optional rolled-up
+  count on ancestor folders.
   Technique (proven across community plugins): `getLeavesOfType('file-explorer')` →
   `await leaf.loadIfDeferred()` (≥1.7.2) → `view.fileItems[path].selfEl` → toggle CSS
   class / `data-uc-count` attr, styled by `::before`/`attr()`. Rollups computed from

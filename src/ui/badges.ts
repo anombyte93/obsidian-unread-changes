@@ -5,6 +5,7 @@ import type { UnreadChangesSettings } from "../settings";
 /** The undocumented parts of the file-explorer view we rely on (isolated here). */
 interface FileExplorerItem {
 	selfEl: HTMLElement;
+	file?: { path?: string };
 }
 interface FileExplorerView extends View {
 	fileItems: Record<string, FileExplorerItem>;
@@ -15,7 +16,7 @@ const FOLDER_CLASS = "uc-has-unread";
 const COUNT_ATTR = "data-uc-count";
 
 /**
- * Decorates the file explorer: unread dot on files, rollup count on folders.
+ * Decorates the file explorer: unread dot on files/folders, optional rollup count on folders.
  * Pure DOM class/attr writes on `fileItems[path].selfEl` — these persist across
  * the explorer's virtualized re-renders; a childList MutationObserver catches
  * full re-renders (our own attribute writes never re-trigger it).
@@ -42,7 +43,8 @@ export class BadgeManager {
 
 	async refresh(): Promise<void> {
 		const unread = this.controller.unreadPaths();
-		const counts = this.settings().showFolderCounts ? this.controller.folderCounts() : new Map<string, number>();
+		const counts = this.controller.folderCounts();
+		const showFolderCounts = this.settings().showFolderCounts;
 		for (const leaf of this.app.workspace.getLeavesOfType("file-explorer")) {
 			const view = await this.resolveView(leaf);
 			if (!view?.fileItems) continue;
@@ -51,15 +53,34 @@ export class BadgeManager {
 				const el = item?.selfEl;
 				if (!el) continue;
 				if (el.classList.contains("nav-folder-title")) {
-					const count = counts.get(path);
-					el.classList.toggle(FOLDER_CLASS, !!count);
-					if (count) el.setAttribute(COUNT_ATTR, String(count));
+					const count = this.folderCount(counts, path, item);
+					el.classList.toggle(FOLDER_CLASS, count !== undefined);
+					if (showFolderCounts && count !== undefined) el.setAttribute(COUNT_ATTR, String(count));
 					else el.removeAttribute(COUNT_ATTR);
 				} else {
-					el.classList.toggle(FILE_CLASS, unread.has(path));
+					el.classList.toggle(FILE_CLASS, this.pathCandidates(path, item).some((candidate) => unread.has(candidate)));
 				}
 			}
 		}
+	}
+
+	private folderCount(counts: Map<string, number>, path: string, item: FileExplorerItem): number | undefined {
+		for (const candidate of this.pathCandidates(path, item)) {
+			const count = counts.get(candidate);
+			if (count !== undefined) return count;
+		}
+		return undefined;
+	}
+
+	private pathCandidates(path: string, item: FileExplorerItem): string[] {
+		const candidates = new Set<string>();
+		for (const raw of [path, item.file?.path]) {
+			if (!raw) continue;
+			candidates.add(raw);
+			const normalized = raw.replace(/\/+$/, "");
+			if (normalized) candidates.add(normalized);
+		}
+		return [...candidates];
 	}
 
 	private async resolveView(leaf: WorkspaceLeaf): Promise<FileExplorerView | null> {
